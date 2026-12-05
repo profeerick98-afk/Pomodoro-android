@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pomodoro por Proyectos</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .ring-progress { transition: stroke-dashoffset 0.5s linear, stroke 0.3s ease; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <div class="max-w-4xl mx-auto px-4 py-6 sm:py-8">
+    <!-- Header -->
+    <header class="flex items-center justify-between gap-3 mb-6">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-rose-500 text-white flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <circle cx="12" cy="13" r="8" />
+            <path stroke-linecap="round" d="M12 9v4l2.5 2.5M9.5 3h5" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900">Pomodoro Focus</h1>
+          <p class="text-xs text-slate-500">Ciclo clásico 25 / 5 × 4 + pausa de 15 min</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="muteBtn" type="button" title="Silenciar o activar sonido"
+          class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-medium flex items-center gap-1.5 transition">
+          <span id="muteIcon">🔔</span>
+          <span id="muteLabel" class="hidden sm:inline">Sonido</span>
+        </button>
+        <button id="settingsBtn" type="button"
+          class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-medium transition">
+          ⚙️ Descansos
+        </button>
+      </div>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left Column: Timer -->
+      <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col items-center">
+        <!-- Phase badge -->
+        <div id="phaseBadge" class="px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-rose-100 text-rose-700 mb-2">
+          Enfoque
+        </div>
+
+        <!-- Active task label -->
+        <p id="activeTaskLabel" class="text-sm font-medium text-slate-600 text-center min-h-[1.25rem] mb-5 px-2">
+          Selecciona o crea una tarea
+        </p>
+
+        <!-- Circular Timer -->
+        <div class="relative w-56 h-56 flex items-center justify-center mb-5">
+          <svg class="w-full h-full -rotate-90" viewBox="0 0 200 200">
+            <circle cx="100" cy="100" r="88" fill="none" stroke="#f1f5f9" stroke-width="12" />
+            <circle id="progressRing" cx="100" cy="100" r="88" fill="none" stroke="#f43f5e" stroke-width="12"
+              stroke-linecap="round" stroke-dasharray="552.92" stroke-dashoffset="0" class="ring-progress" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center">
+            <span id="timerDisplay" class="text-5xl font-bold tabular-nums tracking-tight text-slate-900">25:00</span>
+            <span id="cycleCounterText" class="text-xs font-medium text-slate-500 mt-1.5">Pomodoro 1 de 4</span>
+          </div>
+        </div>
+
+        <!-- 4-Pomodoro Dots -->
+        <div class="flex items-center gap-2 mb-6" id="cycleDots" aria-label="Progreso del ciclo"></div>
+
+        <!-- Timer Controls -->
+        <div class="flex items-center gap-2.5 w-full">
+          <button id="startPauseBtn" type="button"
+            class="flex-1 py-3 px-4 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-semibold text-sm shadow-sm transition active:scale-[0.99]">
+            Iniciar
+          </button>
+          <button id="resetBtn" type="button" title="Reiniciar fase actual"
+            class="py-3 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-medium text-sm transition">
+            Reiniciar
+          </button>
+          <button id="skipBtn" type="button" title="Saltar a la siguiente fase"
+            class="py-3 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-medium text-sm transition">
+            Saltar
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Column: Projects & Tasks -->
+      <section class="lg:col-span-7 flex flex-col gap-5">
+        <!-- Projects Bar -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-wider">Proyectos</h2>
+            <button id="toggleNewProjectBtn" type="button"
+              class="text-xs font-semibold text-rose-600 hover:text-rose-700 px-2.5 py-1 rounded-lg hover:bg-rose-50 transition">
+              + Nuevo proyecto
+            </button>
+          </div>
+
+          <!-- New Project Inline Form -->
+          <form id="newProjectForm" class="hidden mb-3 flex flex-wrap gap-2">
+            <input id="newProjectName" type="text" placeholder="Ej. Examen de Biología" maxlength="40" required
+              class="flex-1 min-w-[160px] px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            <select id="newProjectColor" aria-label="Color del proyecto"
+              class="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-rose-500">
+              <option value="rose">Rojo</option>
+              <option value="indigo">Azul</option>
+              <option value="emerald">Verde</option>
+              <option value="amber">Ámbar</option>
+            </select>
+            <button type="submit"
+              class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">
+              Crear
+            </button>
+          </form>
+
+          <!-- Project Pills -->
+          <div id="projectsList" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Tasks Panel -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex-1">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 id="currentProjectTitle" class="text-base font-bold text-slate-900">Tareas</h2>
+              <p class="text-xs text-slate-500">Asigna la duración en minutos para cada tarea (25 min por defecto)</p>
+            </div>
+          </div>
+
+          <!-- Add Task Form -->
+          <form id="newTaskForm" class="flex flex-wrap sm:flex-nowrap gap-2 mb-4">
+            <input id="newTaskTitle" type="text" placeholder="Nueva tarea (ej. Leer capítulo 3)" maxlength="60" required
+              class="flex-1 min-w-[180px] px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            <div class="flex items-center gap-1.5">
+              <input id="newTaskMinutes" type="number" min="1" max="120" value="25" required aria-label="Minutos del pomodoro"
+                class="w-20 px-3 py-2.5 text-sm rounded-xl border border-slate-200 text-center font-medium focus:outline-none focus:ring-2 focus:ring-rose-500" />
+              <span class="text-xs text-slate-500 font-medium">min</span>
+            </div>
+            <button type="submit"
+              class="px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-sm font-semibold transition whitespace-nowrap">
+              + Añadir
+            </button>
+          </form>
+
+          <!-- Tasks List -->
+          <div id="tasksList" class="space-y-2.5"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-sm w-full p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-slate-900">Configurar descansos</h3>
+        <button id="closeSettingsBtn" type="button" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
+      </div>
+      <form id="settingsForm" class="space-y-4">
+        <div>
+          <label for="shortBreakInput" class="block text-xs font-semibold text-slate-700 mb-1">Descanso corto (minutos)</label>
+          <input id="shortBreakInput" type="number" min="1" max="30" required
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+        </div>
+        <div>
+          <label for="longBreakInput" class="block text-xs font-semibold text-slate-700 mb-1">Pausa larga después de 4 pomodoros (minutos)</label>
+          <input id="longBreakInput" type="number" min="5" max="60" required
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+        </div>
+        <div>
+          <label for="cyclesInput" class="block text-xs font-semibold text-slate-700 mb-1">Pomodoros antes de la pausa larga</label>
+          <input id="cyclesInput" type="number" min="2" max="8" required
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="resetDefaultsBtn" type="button"
+            class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-100">
+            Restaurar 5 / 15 / 4
+          </button>
+          <button type="submit"
+            class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold">
+            Guardar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg z-50"></div>
+
+  <script>
+    const STORAGE_KEY = 'pomodoro_proyectos_v1';
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 88; // 552.92
+
+    const COLOR_MAP = {
+      rose: { dot: 'bg-rose-500', pillActive: 'bg-rose-50 border-rose-300 text-rose-800' },
+      indigo: { dot: 'bg-indigo-500', pillActive: 'bg-indigo-50 border-indigo-300 text-indigo-800' },
+      emerald: { dot: 'bg-emerald-500', pillActive: 'bg-emerald-50 border-emerald-300 text-emerald-800' },
+      amber: { dot: 'bg-amber-500', pillActive: 'bg-amber-50 border-amber-300 text-amber-800' }
+    };
+
+    const defaultState = {
+      settings: { shortBreak: 5, longBreak: 15, cyclesBeforeLong: 4 },
+      muted: false,
+      activeProjectId: 'p1',
+      activeTaskId: 't1',
+      projects: [
+        {
+          id: 'p1',
+          name: 'Estudio',
+          color: 'rose',
+          tasks: [
+            { id: 't1', title: 'Repasar apuntes principales', minutes: 25, completed: false, pomodorosDone: 0 },
+            { id: 't2', title: 'Resolver ejercicios prácticos', minutes: 40, completed: false, pomodorosDone: 0 }
+          ]
+        },
+        {
+          id: 'p2',
+          name: 'Trabajo personal',
+          color: 'indigo',
+          tasks: [
+            { id: 't3', title: 'Organizar pendientes del día', minutes: 15, completed: false, pomodorosDone: 0 }
+          ]
+        }
+      ]
+    };
+
+    let state = loadState();
+    let timer = {
+      phase: 'focus', // 'focus' | 'shortBreak' | 'longBreak'
+      cycleIndex: 1,  // 1..cyclesBeforeLong
+      secondsLeft: getActiveTaskMinutes() * 60,
+      totalSeconds: getActiveTaskMinutes() * 60,
+      running: false,
+      intervalId: null
+    };
+
+    let audioCtx = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.projects) && parsed.projects.length > 0) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function getActiveProject() {
+      return state.projects.find(p => p.id === state.activeProjectId) || state.projects[0];
+    }
+
+    function getActiveTask() {
+      const proj = getActiveProject();
+      if (!proj) return null;
+      return proj.tasks.find(t => t.id === state.activeTaskId) || proj.tasks[0] || null;
+    }
+
+    function getActiveTaskMinutes() {
+      const task = getActiveTask();
+      return task ? Number(task.minutes) || 25 : 25;
+    }
+
+    function playChime() {
+      if (state.muted) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.45);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.5);
+        });
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._hideTimer);
+      el._hideTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function setPhase(phase, resetCycleIfNeeded = false) {
+      stopTimer();
+      timer.phase = phase;
+      if (resetCycleIfNeeded) timer.cycleIndex = 1;
+      let mins = 25;
+      if (phase === 'focus') mins = getActiveTaskMinutes();
+      else if (phase === 'shortBreak') mins = state.settings.shortBreak;
+      else if (phase === 'longBreak') mins = state.settings.longBreak;
+
+      timer.totalSeconds = mins * 60;
+      timer.secondsLeft = timer.totalSeconds;
+      renderTimer();
+    }
+
+    function advancePhase(fromCompletion = false) {
+      stopTimer();
+      if (timer.phase === 'focus') {
+        if (fromCompletion) {
+          const task = getActiveTask();
+          if (task) {
+            task.pomodorosDone = (task.pomodorosDone || 0) + 1;
+            saveState();
+            renderTasks();
+          }
+        }
+        if (timer.cycleIndex >= state.settings.cyclesBeforeLong) {
+          setPhase('longBreak');
+          showToast('¡4 pomodoros completados! Toca pausa larga de ' + state.settings.longBreak + ' min.');
+        } else {
+          setPhase('shortBreak');
+          showToast('Descanso corto de ' + state.settings.shortBreak + ' min.');
+        }
+      } else if (timer.phase === 'shortBreak') {
+        timer.cycleIndex += 1;
+        setPhase('focus');
+        showToast('¡De vuelta al enfoque! Pomodoro ' + timer.cycleIndex + ' de ' + state.settings.cyclesBeforeLong + '.');
+      } else {
+        timer.cycleIndex = 1;
+        setPhase('focus');
+        showToast('Nuevo ciclo iniciado (Pomodoro 1 de ' + state.settings.cyclesBeforeLong + ').');
+      }
+    }
+
+    function startTimer() {
+      if (timer.running) return;
+      if (!audioCtx && !state.muted) {
+        try {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        } catch (e) {}
+      }
+      timer.running = true;
+      if (window.AndroidBridge && window.AndroidBridge.startService) {
+        const phaseText = timer.phase === 'focus' ? 'Enfoque' : (timer.phase === 'shortBreak' ? 'Descanso corto' : 'Pausa larga');
+        const task = getActiveTask();
+        const label = task ? `${phaseText} · ${task.title}` : phaseText;
+        try { window.AndroidBridge.startService(timer.secondsLeft, label); } catch (e) {}
+      }
+      timer.intervalId = setInterval(() => {
+        if (window.AndroidBridge) return;
+        if (timer.secondsLeft > 0) {
+          timer.secondsLeft -= 1;
+          renderTimer();
+        } else {
+          playChime();
+          advancePhase(true);
+        }
+      }, 1000);
+      renderTimer();
+    }
+
+    function stopTimer() {
+      timer.running = false;
+      if (timer.intervalId) {
+        clearInterval(timer.intervalId);
+        timer.intervalId = null;
+      }
+      if (window.AndroidBridge && window.AndroidBridge.stopService) {
+        try { window.AndroidBridge.stopService(); } catch (e) {}
+      }
+      renderTimer();
+    }
+
+    window.onAndroidTick = function(secondsLeft, finished) {
+      if (!timer.running) return;
+      timer.secondsLeft = secondsLeft;
+      renderTimer();
+      if (finished) {
+        playChime();
+        advancePhase(true);
+      }
+    };
+
+    function renderTimer() {
+      const display = document.getElementById('timerDisplay');
+      const badge = document.getElementById('phaseBadge');
+      const ring = document.getElementById('progressRing');
+      const btn = document.getElementById('startPauseBtn');
+      const taskLabel = document.getElementById('activeTaskLabel');
+      const cycleText = document.getElementById('cycleCounterText');
+      const dotsEl = document.getElementById('cycleDots');
+
+      display.textContent = formatTime(timer.secondsLeft);
+      document.title = `${formatTime(timer.secondsLeft)} — Pomodoro Focus`;
+
+      const ratio = timer.totalSeconds > 0 ? timer.secondsLeft / timer.totalSeconds : 1;
+      ring.style.strokeDasharray = RING_CIRCUMFERENCE;
+      ring.style.strokeDashoffset = RING_CIRCUMFERENCE * (1 - ratio);
+
+      if (timer.phase === 'focus') {
+        badge.textContent = 'Enfoque';
+        badge.className = 'px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-rose-100 text-rose-700 mb-2';
+        ring.style.stroke = '#f43f5e';
+        btn.className = 'flex-1 py-3 px-4 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-semibold text-sm shadow-sm transition active:scale-[0.99]';
+      } else if (timer.phase === 'shortBreak') {
+        badge.textContent = 'Descanso corto';
+        badge.className = 'px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-emerald-100 text-emerald-700 mb-2';
+        ring.style.stroke = '#10b981';
+        btn.className = 'flex-1 py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm shadow-sm transition active:scale-[0.99]';
+      } else {
+        badge.textContent = 'Pausa larga';
+        badge.className = 'px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-indigo-100 text-indigo-700 mb-2';
+        ring.style.stroke = '#6366f1';
+        btn.className = 'flex-1 py-3 px-4 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white font-semibold text-sm shadow-sm transition active:scale-[0.99]';
+      }
+
+      btn.textContent = timer.running ? 'Pausar' : 'Iniciar';
+
+      const task = getActiveTask();
+      const proj = getActiveProject();
+      taskLabel.textContent = task
+        ? `${proj ? proj.name + ' · ' : ''}${task.title} (${task.minutes} min)`
+        : 'Crea una tarea para comenzar';
+
+      cycleText.textContent = `Pomodoro ${timer.cycleIndex} de ${state.settings.cyclesBeforeLong}`;
+
+      dotsEl.innerHTML = '';
+      for (let i = 1; i <= state.settings.cyclesBeforeLong; i++) {
+        const dot = document.createElement('span');
+        const completedOrCurrent = i < timer.cycleIndex || (i === timer.cycleIndex && timer.phase !== 'focus');
+        const isCurrent = i === timer.cycleIndex && timer.phase === 'focus';
+        dot.className = isCurrent
+          ? 'w-3 h-3 rounded-full bg-rose-500 ring-4 ring-rose-100 transition'
+          : completedOrCurrent
+            ? 'w-2.5 h-2.5 rounded-full bg-rose-400 transition'
+            : 'w-2.5 h-2.5 rounded-full bg-slate-200 transition';
+        dotsEl.appendChild(dot);
+      }
+    }
+
+    function renderProjects() {
+      const list = document.getElementById('projectsList');
+      list.innerHTML = '';
+      const activeProj = getActiveProject();
+      if (activeProj) state.activeProjectId = activeProj.id;
+
+      state.projects.forEach(proj => {
+        const isActive = proj.id === state.activeProjectId;
+        const colors = COLOR_MAP[proj.color] || COLOR_MAP.rose;
+        const wrapper = document.createElement('div');
+        wrapper.className = `inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition ${
+          isActive ? colors.pillActive : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+        }`;
+
+        const selectBtn = document.createElement('button');
+        selectBtn.type = 'button';
+        selectBtn.className = 'inline-flex items-center gap-2';
+        selectBtn.innerHTML = `<span class="w-2 h-2 rounded-full ${colors.dot}"></span><span></span>`;
+        selectBtn.querySelector('span:last-child').textContent = proj.name;
+        selectBtn.addEventListener('click', () => {
+          state.activeProjectId = proj.id;
+          const firstTask = proj.tasks[0];
+          state.activeTaskId = firstTask ? firstTask.id : null;
+          saveState();
+          if (timer.phase === 'focus' && !timer.running) {
+            setPhase('focus');
+          }
+          renderAll();
+        });
+        wrapper.appendChild(selectBtn);
+
+        if (state.projects.length > 1) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.title = 'Eliminar proyecto';
+          delBtn.className = 'text-slate-400 hover:text-rose-600 ml-1 font-bold';
+          delBtn.textContent = '×';
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.projects = state.projects.filter(p => p.id !== proj.id);
+            if (state.activeProjectId === proj.id) {
+              state.activeProjectId = state.projects[0].id;
+              const nextTask = state.projects[0].tasks[0];
+              state.activeTaskId = nextTask ? nextTask.id : null;
+            }
+            saveState();
+            if (timer.phase === 'focus' && !timer.running) setPhase('focus');
+            renderAll();
+          });
+          wrapper.appendChild(delBtn);
+        }
+
+        list.appendChild(wrapper);
+      });
+
+      document.getElementById('currentProjectTitle').textContent = activeProj ? `Tareas — ${activeProj.name}` : 'Tareas';
+    }
+
+    function renderTasks() {
+      const list = document.getElementById('tasksList');
+      list.innerHTML = '';
+      const proj = getActiveProject();
+      if (!proj || proj.tasks.length === 0) {
+        list.innerHTML = `
+          <div class="text-center py-8 px-4 rounded-xl border border-dashed border-slate-200 text-slate-400 text-sm">
+            Este proyecto aún no tiene tareas. Añade una arriba y elige sus minutos de Pomodoro.
+          </div>`;
+        return;
+      }
+
+      proj.tasks.forEach(task => {
+        const isActive = task.id === state.activeTaskId;
+        const card = document.createElement('div');
+        card.className = `flex items-center justify-between gap-3 p-3.5 rounded-xl border transition ${
+          isActive ? 'border-rose-300 bg-rose-50/60' : 'border-slate-200 bg-white hover:border-slate-300'
+        }`;
+
+        const left = document.createElement('div');
+        left.className = 'flex items-center gap-3 min-w-0 flex-1';
+
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.checked = Boolean(task.completed);
+        check.className = 'w-4 h-4 rounded accent-rose-500 cursor-pointer shrink-0';
+        check.addEventListener('change', () => {
+          task.completed = check.checked;
+          saveState();
+          renderTasks();
+        });
+
+        const info = document.createElement('button');
+        info.type = 'button';
+        info.className = 'text-left min-w-0 flex-1';
+        info.innerHTML = `
+          <div class="text-sm font-medium truncate ${task.completed ? 'line-through text-slate-400' : 'text-slate-900'}"></div>
+          <div class="text-xs text-slate-500 mt-0.5"></div>
+        `;
+        info.querySelector('div:first-child').textContent = task.title;
+        info.querySelector('div:last-child').textContent = `${task.minutes} min · 🍅 ${task.pomodorosDone || 0}`;
+        info.addEventListener('click', () => {
+          state.activeTaskId = task.id;
+          saveState();
+          setPhase('focus');
+          renderAll();
+        });
+
+        left.appendChild(check);
+        left.appendChild(info);
+
+        const right = document.createElement('div');
+        right.className = 'flex items-center gap-1.5 shrink-0';
+
+        const selectPill = document.createElement('button');
+        selectPill.type = 'button';
+        selectPill.className = `px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+          isActive ? 'bg-rose-500 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+        }`;
+        selectPill.textContent = isActive ? 'Activa' : 'Usar';
+        selectPill.addEventListener('click', () => {
+          state.activeTaskId = task.id;
+          saveState();
+          setPhase('focus');
+          renderAll();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.title = 'Eliminar tarea';
+        delBtn.className = 'p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition text-sm';
+        delBtn.textContent = '✕';
+        delBtn.addEventListener('click', () => {
+          proj.tasks = proj.tasks.filter(t => t.id !== task.id);
+          if (state.activeTaskId === task.id) {
+            state.activeTaskId = proj.tasks[0] ? proj.tasks[0].id : null;
+            if (timer.phase === 'focus' && !timer.running) setPhase('focus');
+          }
+          saveState();
+          renderAll();
+        });
+
+        right.appendChild(selectPill);
+        right.appendChild(delBtn);
+
+        card.appendChild(left);
+        card.appendChild(right);
+        list.appendChild(card);
+      });
+    }
+
+    function renderMuteButton() {
+      document.getElementById('muteIcon').textContent = state.muted ? '🔕' : '🔔';
+      document.getElementById('muteLabel').textContent = state.muted ? 'Silencio' : 'Sonido';
+    }
+
+    function renderAll() {
+      renderProjects();
+      renderTasks();
+      renderTimer();
+      renderMuteButton();
+    }
+
+    // Event Listeners
+    document.getElementById('startPauseBtn').addEventListener('click', () => {
+      if (timer.running) stopTimer();
+      else startTimer();
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      setPhase(timer.phase);
+    });
+
+    document.getElementById('skipBtn').addEventListener('click', () => {
+      advancePhase(false);
+    });
+
+    document.getElementById('muteBtn').addEventListener('click', () => {
+      state.muted = !state.muted;
+      saveState();
+      renderMuteButton();
+    });
+
+    document.getElementById('toggleNewProjectBtn').addEventListener('click', () => {
+      const form = document.getElementById('newProjectForm');
+      form.classList.toggle('hidden');
+      if (!form.classList.contains('hidden')) {
+        document.getElementById('newProjectName').focus();
+      }
+    });
+
+    document.getElementById('newProjectForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nameInput = document.getElementById('newProjectName');
+      const colorInput = document.getElementById('newProjectColor');
+      const name = nameInput.value.trim();
+      if (!name) return;
+      const newProj = {
+        id: 'p_' + Date.now(),
+        name,
+        color: colorInput.value,
+        tasks: []
+      };
+      state.projects.push(newProj);
+      state.activeProjectId = newProj.id;
+      state.activeTaskId = null;
+      nameInput.value = '';
+      document.getElementById('newProjectForm').classList.add('hidden');
+      saveState();
+      renderAll();
+      showToast(`Proyecto "${name}" creado.`);
+    });
+
+    document.getElementById('newTaskForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const proj = getActiveProject();
+      if (!proj) return;
+      const titleInput = document.getElementById('newTaskTitle');
+      const minInput = document.getElementById('newTaskMinutes');
+      const title = titleInput.value.trim();
+      const minutes = Math.max(1, Math.min(120, parseInt(minInput.value, 10) || 25));
+      if (!title) return;
+
+      const newTask = {
+        id: 't_' + Date.now(),
+        title,
+        minutes,
+        completed: false,
+        pomodorosDone: 0
+      };
+      proj.tasks.push(newTask);
+      state.activeTaskId = newTask.id;
+      titleInput.value = '';
+      minInput.value = '25';
+      saveState();
+      if (!timer.running) setPhase('focus');
+      renderAll();
+      showToast(`Tarea "${title}" (${minutes} min) añadida.`);
+    });
+
+    // Settings modal
+    const modal = document.getElementById('settingsModal');
+    document.getElementById('settingsBtn').addEventListener('click', () => {
+      document.getElementById('shortBreakInput').value = state.settings.shortBreak;
+      document.getElementById('longBreakInput').value = state.settings.longBreak;
+      document.getElementById('cyclesInput').value = state.settings.cyclesBeforeLong;
+      modal.classList.remove('hidden');
+    });
+
+    document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+      modal.classList.add('hidden');
+    });
+
+    document.getElementById('resetDefaultsBtn').addEventListener('click', () => {
+      document.getElementById('shortBreakInput').value = 5;
+      document.getElementById('longBreakInput').value = 15;
+      document.getElementById('cyclesInput').value = 4;
+    });
+
+    document.getElementById('settingsForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.settings.shortBreak = Math.max(1, Math.min(30, parseInt(document.getElementById('shortBreakInput').value, 10) || 5));
+      state.settings.longBreak = Math.max(5, Math.min(60, parseInt(document.getElementById('longBreakInput').value, 10) || 15));
+      state.settings.cyclesBeforeLong = Math.max(2, Math.min(8, parseInt(document.getElementById('cyclesInput').value, 10) || 4));
+      saveState();
+      modal.classList.add('hidden');
+      if (!timer.running) setPhase(timer.phase);
+      renderAll();
+      showToast('Descansos actualizados.');
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
