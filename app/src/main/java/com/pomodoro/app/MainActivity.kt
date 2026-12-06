@@ -66,6 +66,10 @@ class MainActivity : AppCompatActivity() {
             @Suppress("UnspecifiedRegisterReceiverFlag")
             registerReceiver(tickReceiver, filter)
         }
+        webView.evaluateJavascript(
+            "if (window.syncTimerFromClock) window.syncTimerFromClock();",
+            null
+        )
     }
 
     override fun onPause() {
