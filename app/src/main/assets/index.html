@@ -3,8 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pomodoro por Proyectos</title>
+  <title>Pomodoro Focus</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' };
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -13,59 +16,86 @@
     .ring-progress { transition: stroke-dashoffset 0.5s linear, stroke 0.3s ease; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
-  <div class="max-w-4xl mx-auto px-4 py-6 sm:py-8">
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen antialiased transition-colors duration-200">
+  <div class="max-w-4xl mx-auto px-4 py-5 sm:py-8">
     <!-- Header -->
-    <header class="flex items-center justify-between gap-3 mb-6">
+    <header class="flex items-center justify-between gap-2 mb-5">
       <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-rose-500 text-white flex items-center justify-center shadow-sm">
+        <div class="w-9 h-9 rounded-xl bg-rose-500 text-white flex items-center justify-center shadow-sm shrink-0">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <circle cx="12" cy="13" r="8" />
             <path stroke-linecap="round" d="M12 9v4l2.5 2.5M9.5 3h5" />
           </svg>
         </div>
         <div>
-          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900">Pomodoro Focus</h1>
-          <p class="text-xs text-slate-500">Ciclo clásico 25 / 5 × 4 + pausa de 15 min</p>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">Pomodoro Focus</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Ciclo clásico 25 / 5 × 4 + pausa de 15 min</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="darkModeBtn" type="button" title="Cambiar modo claro u oscuro"
+          class="px-2.5 sm:px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1.5 transition">
+          <span id="darkModeIcon">🌙</span>
+          <span id="darkModeLabel" class="hidden sm:inline">Oscuro</span>
+        </button>
         <button id="muteBtn" type="button" title="Silenciar o activar sonido"
-          class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-medium flex items-center gap-1.5 transition">
+          class="px-2.5 sm:px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1.5 transition">
           <span id="muteIcon">🔔</span>
           <span id="muteLabel" class="hidden sm:inline">Sonido</span>
         </button>
         <button id="settingsBtn" type="button"
-          class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-medium transition">
-          ⚙️ Descansos
+          class="px-2.5 sm:px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium transition">
+          ⚙️ <span class="hidden sm:inline">Descansos</span>
         </button>
       </div>
     </header>
 
+    <!-- Stats & Streak Strip -->
+    <div class="grid grid-cols-3 gap-2.5 sm:gap-4 mb-5">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 shadow-sm">
+        <p class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">Racha diaria</p>
+        <div class="flex items-baseline gap-1.5 mt-1">
+          <span id="streakValue" class="text-lg sm:text-2xl font-bold text-amber-500">0 días</span>
+          <span class="text-sm sm:text-base">🔥</span>
+        </div>
+        <p id="streakSub" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Hoy: 0/4 pomodoros</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 shadow-sm">
+        <p class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">Enfoque hoy</p>
+        <p id="todayFocusValue" class="text-lg sm:text-2xl font-bold text-rose-500 mt-1">0 min</p>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Meta: 1 ciclo (4)</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 shadow-sm">
+        <p class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">Total acumulado</p>
+        <p id="totalFocusValue" class="text-lg sm:text-2xl font-bold text-indigo-500 dark:text-indigo-400 mt-1">0 min</p>
+        <p id="totalPomodorosValue" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">0 pomodoros</p>
+      </div>
+    </div>
+
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <!-- Left Column: Timer -->
-      <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col items-center">
-        <!-- Phase badge -->
-        <div id="phaseBadge" class="px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-rose-100 text-rose-700 mb-2">
+      <section class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 flex flex-col items-center">
+        <div id="phaseBadge" class="px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 mb-2">
           Enfoque
         </div>
 
-        <!-- Active task label -->
-        <p id="activeTaskLabel" class="text-sm font-medium text-slate-600 text-center min-h-[1.25rem] mb-5 px-2">
+        <p id="activeTaskLabel" class="text-sm font-medium text-slate-600 dark:text-slate-300 text-center min-h-[1.25rem] mb-5 px-2">
           Selecciona o crea una tarea
         </p>
 
         <!-- Circular Timer -->
         <div class="relative w-56 h-56 flex items-center justify-center mb-5">
           <svg class="w-full h-full -rotate-90" viewBox="0 0 200 200">
-            <circle cx="100" cy="100" r="88" fill="none" stroke="#f1f5f9" stroke-width="12" />
+            <circle id="ringTrack" cx="100" cy="100" r="88" fill="none" stroke="#f1f5f9" stroke-width="12" />
             <circle id="progressRing" cx="100" cy="100" r="88" fill="none" stroke="#f43f5e" stroke-width="12"
               stroke-linecap="round" stroke-dasharray="552.92" stroke-dashoffset="0" class="ring-progress" />
           </svg>
           <div class="absolute inset-0 flex flex-col items-center justify-center">
-            <span id="timerDisplay" class="text-5xl font-bold tabular-nums tracking-tight text-slate-900">25:00</span>
-            <span id="cycleCounterText" class="text-xs font-medium text-slate-500 mt-1.5">Pomodoro 1 de 4</span>
+            <span id="timerDisplay" class="text-5xl font-bold tabular-nums tracking-tight">25:00</span>
+            <span id="cycleCounterText" class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1.5">Pomodoro 1 de 4</span>
           </div>
         </div>
 
@@ -79,11 +109,11 @@
             Iniciar
           </button>
           <button id="resetBtn" type="button" title="Reiniciar fase actual"
-            class="py-3 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-medium text-sm transition">
+            class="py-3 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium text-sm transition">
             Reiniciar
           </button>
           <button id="skipBtn" type="button" title="Saltar a la siguiente fase"
-            class="py-3 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-medium text-sm transition">
+            class="py-3 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium text-sm transition">
             Saltar
           </button>
         </div>
@@ -92,53 +122,50 @@
       <!-- Right Column: Projects & Tasks -->
       <section class="lg:col-span-7 flex flex-col gap-5">
         <!-- Projects Bar -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
           <div class="flex items-center justify-between gap-2 mb-3">
-            <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-wider">Proyectos</h2>
+            <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-200 uppercase tracking-wider">Proyectos</h2>
             <button id="toggleNewProjectBtn" type="button"
-              class="text-xs font-semibold text-rose-600 hover:text-rose-700 px-2.5 py-1 rounded-lg hover:bg-rose-50 transition">
+              class="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:text-rose-700 px-2.5 py-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
               + Nuevo proyecto
             </button>
           </div>
 
-          <!-- New Project Inline Form -->
           <form id="newProjectForm" class="hidden mb-3 flex flex-wrap gap-2">
             <input id="newProjectName" type="text" placeholder="Ej. Examen de Biología" maxlength="40" required
-              class="flex-1 min-w-[160px] px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+              class="flex-1 min-w-[160px] px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500" />
             <select id="newProjectColor" aria-label="Color del proyecto"
-              class="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-rose-500">
+              class="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500">
               <option value="rose">Rojo</option>
               <option value="indigo">Azul</option>
               <option value="emerald">Verde</option>
               <option value="amber">Ámbar</option>
             </select>
             <button type="submit"
-              class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">
+              class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-rose-500 hover:bg-slate-800 dark:hover:bg-rose-600 text-white text-sm font-medium transition">
               Crear
             </button>
           </form>
 
-          <!-- Project Pills -->
           <div id="projectsList" class="flex flex-wrap gap-2"></div>
         </div>
 
         <!-- Tasks Panel -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex-1">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 flex-1">
           <div class="flex items-center justify-between gap-2 mb-4">
             <div>
-              <h2 id="currentProjectTitle" class="text-base font-bold text-slate-900">Tareas</h2>
-              <p class="text-xs text-slate-500">Asigna la duración en minutos para cada tarea (25 min por defecto)</p>
+              <h2 id="currentProjectTitle" class="text-base font-bold">Tareas</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Asigna la duración en minutos para cada tarea (25 min por defecto)</p>
             </div>
           </div>
 
-          <!-- Add Task Form -->
           <form id="newTaskForm" class="flex flex-wrap sm:flex-nowrap gap-2 mb-4">
             <input id="newTaskTitle" type="text" placeholder="Nueva tarea (ej. Leer capítulo 3)" maxlength="60" required
-              class="flex-1 min-w-[180px] px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+              class="flex-1 min-w-[180px] px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500" />
             <div class="flex items-center gap-1.5">
               <input id="newTaskMinutes" type="number" min="1" max="120" value="25" required aria-label="Minutos del pomodoro"
-                class="w-20 px-3 py-2.5 text-sm rounded-xl border border-slate-200 text-center font-medium focus:outline-none focus:ring-2 focus:ring-rose-500" />
-              <span class="text-xs text-slate-500 font-medium">min</span>
+                class="w-20 px-3 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-center font-medium focus:outline-none focus:ring-2 focus:ring-rose-500" />
+              <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">min</span>
             </div>
             <button type="submit"
               class="px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-sm font-semibold transition whitespace-nowrap">
@@ -146,7 +173,6 @@
             </button>
           </form>
 
-          <!-- Tasks List -->
           <div id="tasksList" class="space-y-2.5"></div>
         </div>
       </section>
@@ -154,31 +180,31 @@
   </div>
 
   <!-- Settings Modal -->
-  <div id="settingsModal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-sm w-full p-6">
+  <div id="settingsModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl max-w-sm w-full p-6">
       <div class="flex items-center justify-between mb-4">
-        <h3 class="text-base font-bold text-slate-900">Configurar descansos</h3>
-        <button id="closeSettingsBtn" type="button" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
+        <h3 class="text-base font-bold">Configurar descansos</h3>
+        <button id="closeSettingsBtn" type="button" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg leading-none">&times;</button>
       </div>
       <form id="settingsForm" class="space-y-4">
         <div>
-          <label for="shortBreakInput" class="block text-xs font-semibold text-slate-700 mb-1">Descanso corto (minutos)</label>
+          <label for="shortBreakInput" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Descanso corto (minutos)</label>
           <input id="shortBreakInput" type="number" min="1" max="30" required
-            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500" />
         </div>
         <div>
-          <label for="longBreakInput" class="block text-xs font-semibold text-slate-700 mb-1">Pausa larga después de 4 pomodoros (minutos)</label>
+          <label for="longBreakInput" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Pausa larga después de 4 pomodoros (minutos)</label>
           <input id="longBreakInput" type="number" min="5" max="60" required
-            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500" />
         </div>
         <div>
-          <label for="cyclesInput" class="block text-xs font-semibold text-slate-700 mb-1">Pomodoros antes de la pausa larga</label>
+          <label for="cyclesInput" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Pomodoros antes de la pausa larga</label>
           <input id="cyclesInput" type="number" min="2" max="8" required
-            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button id="resetDefaultsBtn" type="button"
-            class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-100">
+            class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
             Restaurar 5 / 15 / 4
           </button>
           <button type="submit"
@@ -191,24 +217,39 @@
   </div>
 
   <!-- Toast notification -->
-  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg z-50"></div>
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-medium px-4 py-2.5 rounded-full shadow-lg z-50"></div>
 
   <script>
-    const STORAGE_KEY = 'pomodoro_proyectos_v1';
-    const RING_CIRCUMFERENCE = 2 * Math.PI * 88; // 552.92
+    const STORAGE_KEY = 'pomodoro_proyectos_v2';
+    const LEGACY_KEY = 'pomodoro_proyectos_v1';
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 88;
 
     const COLOR_MAP = {
-      rose: { dot: 'bg-rose-500', pillActive: 'bg-rose-50 border-rose-300 text-rose-800' },
-      indigo: { dot: 'bg-indigo-500', pillActive: 'bg-indigo-50 border-indigo-300 text-indigo-800' },
-      emerald: { dot: 'bg-emerald-500', pillActive: 'bg-emerald-50 border-emerald-300 text-emerald-800' },
-      amber: { dot: 'bg-amber-500', pillActive: 'bg-amber-50 border-amber-300 text-amber-800' }
+      rose: { dot: 'bg-rose-500', pillActive: 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200' },
+      indigo: { dot: 'bg-indigo-500', pillActive: 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-300 dark:border-indigo-700 text-indigo-800 dark:text-indigo-200' },
+      emerald: { dot: 'bg-emerald-500', pillActive: 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200' },
+      amber: { dot: 'bg-amber-500', pillActive: 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200' }
     };
 
     const defaultState = {
       settings: { shortBreak: 5, longBreak: 15, cyclesBeforeLong: 4 },
       muted: false,
+      darkMode: false,
       activeProjectId: 'p1',
       activeTaskId: 't1',
+      stats: {
+        totalFocusMinutes: 0,
+        totalPomodoros: 0,
+        dailyHistory: {}
+      },
+      timerState: {
+        phase: 'focus',
+        cycleIndex: 1,
+        totalSeconds: 1500,
+        secondsLeft: 1500,
+        endTimeMs: null,
+        running: false
+      },
       projects: [
         {
           id: 'p1',
@@ -231,24 +272,35 @@
     };
 
     let state = loadState();
-    let timer = {
-      phase: 'focus', // 'focus' | 'shortBreak' | 'longBreak'
-      cycleIndex: 1,  // 1..cyclesBeforeLong
-      secondsLeft: getActiveTaskMinutes() * 60,
-      totalSeconds: getActiveTaskMinutes() * 60,
-      running: false,
-      intervalId: null
-    };
-
+    let intervalId = null;
     let audioCtx = null;
+
+    function getLocalDateKey(date = new Date()) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.projects) && parsed.projects.length > 0) {
-            return parsed;
+            return {
+              ...JSON.parse(JSON.stringify(defaultState)),
+              ...parsed,
+              stats: {
+                totalFocusMinutes: parsed.stats?.totalFocusMinutes || 0,
+                totalPomodoros: parsed.stats?.totalPomodoros || 0,
+                dailyHistory: parsed.stats?.dailyHistory || {}
+              },
+              timerState: {
+                ...defaultState.timerState,
+                ...(parsed.timerState || {})
+              }
+            };
           }
         }
       } catch (e) {}
@@ -274,6 +326,68 @@
     function getActiveTaskMinutes() {
       const task = getActiveTask();
       return task ? Number(task.minutes) || 25 : 25;
+    }
+
+    function applyDarkMode() {
+      const root = document.documentElement;
+      if (state.darkMode) root.classList.add('dark');
+      else root.classList.remove('dark');
+      document.getElementById('darkModeIcon').textContent = state.darkMode ? '☀️' : '🌙';
+      document.getElementById('darkModeLabel').textContent = state.darkMode ? 'Claro' : 'Oscuro';
+      const ringTrack = document.getElementById('ringTrack');
+      if (ringTrack) ringTrack.setAttribute('stroke', state.darkMode ? '#1e293b' : '#f1f5f9');
+    }
+
+    function recordFocusCompletion() {
+      const task = getActiveTask();
+      const focusMins = Math.round((state.timerState.totalSeconds || 1500) / 60);
+      if (task) {
+        task.pomodorosDone = (task.pomodorosDone || 0) + 1;
+      }
+
+      const todayKey = getLocalDateKey();
+      const history = state.stats.dailyHistory;
+      const todayEntry = history[todayKey] || { pomodoros: 0, focusMinutes: 0, fullCycleCompleted: false };
+      todayEntry.pomodoros += 1;
+      todayEntry.focusMinutes += focusMins;
+      if (todayEntry.pomodoros >= state.settings.cyclesBeforeLong) {
+        todayEntry.fullCycleCompleted = true;
+      }
+      history[todayKey] = todayEntry;
+
+      state.stats.totalPomodoros += 1;
+      state.stats.totalFocusMinutes += focusMins;
+      saveState();
+    }
+
+    function computeStreak() {
+      const history = state.stats.dailyHistory || {};
+      const today = new Date();
+      const todayKey = getLocalDateKey(today);
+      let streak = 0;
+      let cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+      if (!history[todayKey]?.fullCycleCompleted) {
+        cursor.setDate(cursor.getDate() - 1);
+      }
+
+      while (true) {
+        const key = getLocalDateKey(cursor);
+        if (history[key]?.fullCycleCompleted) {
+          streak += 1;
+          cursor.setDate(cursor.getDate() - 1);
+        } else {
+          break;
+        }
+      }
+      return streak;
+    }
+
+    function formatDuration(mins) {
+      if (mins < 60) return `${mins} min`;
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return m === 0 ? `${h} h` : `${h} h ${m} min`;
     }
 
     function playChime() {
@@ -305,7 +419,7 @@
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(el._hideTimer);
-      el._hideTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+      el._hideTimer = setTimeout(() => el.classList.add('hidden'), 3200);
     }
 
     function formatTime(sec) {
@@ -316,89 +430,119 @@
 
     function setPhase(phase, resetCycleIfNeeded = false) {
       stopTimer();
-      timer.phase = phase;
-      if (resetCycleIfNeeded) timer.cycleIndex = 1;
+      const ts = state.timerState;
+      ts.phase = phase;
+      if (resetCycleIfNeeded) ts.cycleIndex = 1;
+
       let mins = 25;
       if (phase === 'focus') mins = getActiveTaskMinutes();
       else if (phase === 'shortBreak') mins = state.settings.shortBreak;
       else if (phase === 'longBreak') mins = state.settings.longBreak;
 
-      timer.totalSeconds = mins * 60;
-      timer.secondsLeft = timer.totalSeconds;
+      ts.totalSeconds = mins * 60;
+      ts.secondsLeft = ts.totalSeconds;
+      ts.endTimeMs = null;
+      ts.running = false;
+      saveState();
       renderTimer();
     }
 
     function advancePhase(fromCompletion = false) {
       stopTimer();
-      if (timer.phase === 'focus') {
+      const ts = state.timerState;
+      if (ts.phase === 'focus') {
         if (fromCompletion) {
-          const task = getActiveTask();
-          if (task) {
-            task.pomodorosDone = (task.pomodorosDone || 0) + 1;
-            saveState();
-            renderTasks();
-          }
+          recordFocusCompletion();
+          renderStats();
+          renderTasks();
         }
-        if (timer.cycleIndex >= state.settings.cyclesBeforeLong) {
+        if (ts.cycleIndex >= state.settings.cyclesBeforeLong) {
           setPhase('longBreak');
-          showToast('¡4 pomodoros completados! Toca pausa larga de ' + state.settings.longBreak + ' min.');
+          showToast('¡Ciclo de ' + state.settings.cyclesBeforeLong + ' pomodoros completado! Pausa larga de ' + state.settings.longBreak + ' min.');
         } else {
           setPhase('shortBreak');
           showToast('Descanso corto de ' + state.settings.shortBreak + ' min.');
         }
-      } else if (timer.phase === 'shortBreak') {
-        timer.cycleIndex += 1;
+      } else if (ts.phase === 'shortBreak') {
+        ts.cycleIndex += 1;
         setPhase('focus');
-        showToast('¡De vuelta al enfoque! Pomodoro ' + timer.cycleIndex + ' de ' + state.settings.cyclesBeforeLong + '.');
+        showToast('¡De vuelta al enfoque! Pomodoro ' + ts.cycleIndex + ' de ' + state.settings.cyclesBeforeLong + '.');
       } else {
-        timer.cycleIndex = 1;
+        ts.cycleIndex = 1;
         setPhase('focus');
         showToast('Nuevo ciclo iniciado (Pomodoro 1 de ' + state.settings.cyclesBeforeLong + ').');
       }
     }
 
     function startTimer() {
-      if (timer.running) return;
+      const ts = state.timerState;
+      if (ts.running) return;
       if (!audioCtx && !state.muted) {
         try {
           audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         } catch (e) {}
       }
-      timer.running = true;
+      ts.running = true;
+      ts.endTimeMs = Date.now() + ts.secondsLeft * 1000;
+      saveState();
+
       if (window.AndroidBridge && window.AndroidBridge.startService) {
-        const phaseText = timer.phase === 'focus' ? 'Enfoque' : (timer.phase === 'shortBreak' ? 'Descanso corto' : 'Pausa larga');
+        const phaseText = ts.phase === 'focus' ? 'Enfoque' : (ts.phase === 'shortBreak' ? 'Descanso corto' : 'Pausa larga');
         const task = getActiveTask();
         const label = task ? `${phaseText} · ${task.title}` : phaseText;
-        try { window.AndroidBridge.startService(timer.secondsLeft, label); } catch (e) {}
+        try { window.AndroidBridge.startService(ts.secondsLeft, label); } catch (e) {}
       }
-      timer.intervalId = setInterval(() => {
-        if (window.AndroidBridge) return;
-        if (timer.secondsLeft > 0) {
-          timer.secondsLeft -= 1;
-          renderTimer();
-        } else {
-          playChime();
-          advancePhase(true);
-        }
-      }, 1000);
+
+      startLocalInterval();
       renderTimer();
     }
 
+    function startLocalInterval() {
+      if (intervalId) clearInterval(intervalId);
+      intervalId = setInterval(() => {
+        if (window.AndroidBridge) return;
+        syncTimerFromClock();
+      }, 500);
+    }
+
     function stopTimer() {
-      timer.running = false;
-      if (timer.intervalId) {
-        clearInterval(timer.intervalId);
-        timer.intervalId = null;
+      const ts = state.timerState;
+      if (ts.running && ts.endTimeMs) {
+        ts.secondsLeft = Math.max(0, Math.ceil((ts.endTimeMs - Date.now()) / 1000));
+      }
+      ts.running = false;
+      ts.endTimeMs = null;
+      if (intervalId) {
+        clearInterval(intervalId);
+        intervalId = null;
       }
       if (window.AndroidBridge && window.AndroidBridge.stopService) {
         try { window.AndroidBridge.stopService(); } catch (e) {}
       }
+      saveState();
       renderTimer();
     }
 
+    window.syncTimerFromClock = function() {
+      const ts = state.timerState;
+      if (!ts.running || !ts.endTimeMs) return;
+      const remaining = Math.ceil((ts.endTimeMs - Date.now()) / 1000);
+      if (remaining > 0) {
+        ts.secondsLeft = remaining;
+        saveState();
+        renderTimer();
+      } else {
+        ts.secondsLeft = 0;
+        playChime();
+        advancePhase(true);
+      }
+    };
+
     window.onAndroidTick = function(secondsLeft, finished) {
-      if (!timer.running) return;
-      timer.secondsLeft = secondsLeft;
+      const ts = state.timerState;
+      if (!ts.running) return;
+      ts.secondsLeft = secondsLeft;
+      saveState();
       renderTimer();
       if (finished) {
         playChime();
@@ -406,7 +550,23 @@
       }
     };
 
+    function renderStats() {
+      const todayKey = getLocalDateKey();
+      const todayEntry = state.stats.dailyHistory?.[todayKey] || { pomodoros: 0, focusMinutes: 0, fullCycleCompleted: false };
+      const streak = computeStreak();
+      const target = state.settings.cyclesBeforeLong;
+
+      document.getElementById('streakValue').textContent = `${streak} ${streak === 1 ? 'día' : 'días'}`;
+      document.getElementById('streakSub').textContent = todayEntry.fullCycleCompleted
+        ? `¡Ciclo de hoy cumplido! (${todayEntry.pomodoros}/${target})`
+        : `Hoy: ${todayEntry.pomodoros}/${target} pomodoros`;
+      document.getElementById('todayFocusValue').textContent = formatDuration(todayEntry.focusMinutes);
+      document.getElementById('totalFocusValue').textContent = formatDuration(state.stats.totalFocusMinutes || 0);
+      document.getElementById('totalPomodorosValue').textContent = `${state.stats.totalPomodoros || 0} pomodoros`;
+    }
+
     function renderTimer() {
+      const ts = state.timerState;
       const display = document.getElementById('timerDisplay');
       const badge = document.getElementById('phaseBadge');
       const ring = document.getElementById('progressRing');
@@ -415,31 +575,31 @@
       const cycleText = document.getElementById('cycleCounterText');
       const dotsEl = document.getElementById('cycleDots');
 
-      display.textContent = formatTime(timer.secondsLeft);
-      document.title = `${formatTime(timer.secondsLeft)} — Pomodoro Focus`;
+      display.textContent = formatTime(ts.secondsLeft);
+      document.title = `${formatTime(ts.secondsLeft)} — Pomodoro Focus`;
 
-      const ratio = timer.totalSeconds > 0 ? timer.secondsLeft / timer.totalSeconds : 1;
+      const ratio = ts.totalSeconds > 0 ? ts.secondsLeft / ts.totalSeconds : 1;
       ring.style.strokeDasharray = RING_CIRCUMFERENCE;
       ring.style.strokeDashoffset = RING_CIRCUMFERENCE * (1 - ratio);
 
-      if (timer.phase === 'focus') {
+      if (ts.phase === 'focus') {
         badge.textContent = 'Enfoque';
-        badge.className = 'px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-rose-100 text-rose-700 mb-2';
+        badge.className = 'px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 mb-2';
         ring.style.stroke = '#f43f5e';
         btn.className = 'flex-1 py-3 px-4 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-semibold text-sm shadow-sm transition active:scale-[0.99]';
-      } else if (timer.phase === 'shortBreak') {
+      } else if (ts.phase === 'shortBreak') {
         badge.textContent = 'Descanso corto';
-        badge.className = 'px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-emerald-100 text-emerald-700 mb-2';
+        badge.className = 'px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 mb-2';
         ring.style.stroke = '#10b981';
         btn.className = 'flex-1 py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm shadow-sm transition active:scale-[0.99]';
       } else {
         badge.textContent = 'Pausa larga';
-        badge.className = 'px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-indigo-100 text-indigo-700 mb-2';
+        badge.className = 'px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 mb-2';
         ring.style.stroke = '#6366f1';
         btn.className = 'flex-1 py-3 px-4 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white font-semibold text-sm shadow-sm transition active:scale-[0.99]';
       }
 
-      btn.textContent = timer.running ? 'Pausar' : 'Iniciar';
+      btn.textContent = ts.running ? 'Pausar' : 'Iniciar';
 
       const task = getActiveTask();
       const proj = getActiveProject();
@@ -447,18 +607,18 @@
         ? `${proj ? proj.name + ' · ' : ''}${task.title} (${task.minutes} min)`
         : 'Crea una tarea para comenzar';
 
-      cycleText.textContent = `Pomodoro ${timer.cycleIndex} de ${state.settings.cyclesBeforeLong}`;
+      cycleText.textContent = `Pomodoro ${ts.cycleIndex} de ${state.settings.cyclesBeforeLong}`;
 
       dotsEl.innerHTML = '';
       for (let i = 1; i <= state.settings.cyclesBeforeLong; i++) {
         const dot = document.createElement('span');
-        const completedOrCurrent = i < timer.cycleIndex || (i === timer.cycleIndex && timer.phase !== 'focus');
-        const isCurrent = i === timer.cycleIndex && timer.phase === 'focus';
+        const completedOrCurrent = i < ts.cycleIndex || (i === ts.cycleIndex && ts.phase !== 'focus');
+        const isCurrent = i === ts.cycleIndex && ts.phase === 'focus';
         dot.className = isCurrent
-          ? 'w-3 h-3 rounded-full bg-rose-500 ring-4 ring-rose-100 transition'
+          ? 'w-3 h-3 rounded-full bg-rose-500 ring-4 ring-rose-100 dark:ring-rose-900/50 transition'
           : completedOrCurrent
             ? 'w-2.5 h-2.5 rounded-full bg-rose-400 transition'
-            : 'w-2.5 h-2.5 rounded-full bg-slate-200 transition';
+            : 'w-2.5 h-2.5 rounded-full bg-slate-200 dark:bg-slate-700 transition';
         dotsEl.appendChild(dot);
       }
     }
@@ -474,7 +634,7 @@
         const colors = COLOR_MAP[proj.color] || COLOR_MAP.rose;
         const wrapper = document.createElement('div');
         wrapper.className = `inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition ${
-          isActive ? colors.pillActive : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+          isActive ? colors.pillActive : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
         }`;
 
         const selectBtn = document.createElement('button');
@@ -487,7 +647,7 @@
           const firstTask = proj.tasks[0];
           state.activeTaskId = firstTask ? firstTask.id : null;
           saveState();
-          if (timer.phase === 'focus' && !timer.running) {
+          if (state.timerState.phase === 'focus' && !state.timerState.running) {
             setPhase('focus');
           }
           renderAll();
@@ -498,7 +658,7 @@
           const delBtn = document.createElement('button');
           delBtn.type = 'button';
           delBtn.title = 'Eliminar proyecto';
-          delBtn.className = 'text-slate-400 hover:text-rose-600 ml-1 font-bold';
+          delBtn.className = 'text-slate-400 hover:text-rose-500 ml-1 font-bold';
           delBtn.textContent = '×';
           delBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -509,7 +669,7 @@
               state.activeTaskId = nextTask ? nextTask.id : null;
             }
             saveState();
-            if (timer.phase === 'focus' && !timer.running) setPhase('focus');
+            if (state.timerState.phase === 'focus' && !state.timerState.running) setPhase('focus');
             renderAll();
           });
           wrapper.appendChild(delBtn);
@@ -527,7 +687,7 @@
       const proj = getActiveProject();
       if (!proj || proj.tasks.length === 0) {
         list.innerHTML = `
-          <div class="text-center py-8 px-4 rounded-xl border border-dashed border-slate-200 text-slate-400 text-sm">
+          <div class="text-center py-8 px-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-slate-400 text-sm">
             Este proyecto aún no tiene tareas. Añade una arriba y elige sus minutos de Pomodoro.
           </div>`;
         return;
@@ -537,7 +697,9 @@
         const isActive = task.id === state.activeTaskId;
         const card = document.createElement('div');
         card.className = `flex items-center justify-between gap-3 p-3.5 rounded-xl border transition ${
-          isActive ? 'border-rose-300 bg-rose-50/60' : 'border-slate-200 bg-white hover:border-slate-300'
+          isActive
+            ? 'border-rose-300 dark:border-rose-700 bg-rose-50/60 dark:bg-rose-950/30'
+            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
         }`;
 
         const left = document.createElement('div');
@@ -557,8 +719,8 @@
         info.type = 'button';
         info.className = 'text-left min-w-0 flex-1';
         info.innerHTML = `
-          <div class="text-sm font-medium truncate ${task.completed ? 'line-through text-slate-400' : 'text-slate-900'}"></div>
-          <div class="text-xs text-slate-500 mt-0.5"></div>
+          <div class="text-sm font-medium truncate ${task.completed ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}"></div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></div>
         `;
         info.querySelector('div:first-child').textContent = task.title;
         info.querySelector('div:last-child').textContent = `${task.minutes} min · 🍅 ${task.pomodorosDone || 0}`;
@@ -578,7 +740,7 @@
         const selectPill = document.createElement('button');
         selectPill.type = 'button';
         selectPill.className = `px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-          isActive ? 'bg-rose-500 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+          isActive ? 'bg-rose-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
         }`;
         selectPill.textContent = isActive ? 'Activa' : 'Usar';
         selectPill.addEventListener('click', () => {
@@ -591,13 +753,13 @@
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.title = 'Eliminar tarea';
-        delBtn.className = 'p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition text-sm';
+        delBtn.className = 'p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition text-sm';
         delBtn.textContent = '✕';
         delBtn.addEventListener('click', () => {
           proj.tasks = proj.tasks.filter(t => t.id !== task.id);
           if (state.activeTaskId === task.id) {
             state.activeTaskId = proj.tasks[0] ? proj.tasks[0].id : null;
-            if (timer.phase === 'focus' && !timer.running) setPhase('focus');
+            if (state.timerState.phase === 'focus' && !state.timerState.running) setPhase('focus');
           }
           saveState();
           renderAll();
@@ -618,6 +780,8 @@
     }
 
     function renderAll() {
+      applyDarkMode();
+      renderStats();
       renderProjects();
       renderTasks();
       renderTimer();
@@ -625,13 +789,19 @@
     }
 
     // Event Listeners
+    document.getElementById('darkModeBtn').addEventListener('click', () => {
+      state.darkMode = !state.darkMode;
+      saveState();
+      applyDarkMode();
+    });
+
     document.getElementById('startPauseBtn').addEventListener('click', () => {
-      if (timer.running) stopTimer();
+      if (state.timerState.running) stopTimer();
       else startTimer();
     });
 
     document.getElementById('resetBtn').addEventListener('click', () => {
-      setPhase(timer.phase);
+      setPhase(state.timerState.phase);
     });
 
     document.getElementById('skipBtn').addEventListener('click', () => {
@@ -696,12 +866,11 @@
       titleInput.value = '';
       minInput.value = '25';
       saveState();
-      if (!timer.running) setPhase('focus');
+      if (!state.timerState.running) setPhase('focus');
       renderAll();
       showToast(`Tarea "${title}" (${minutes} min) añadida.`);
     });
 
-    // Settings modal
     const modal = document.getElementById('settingsModal');
     document.getElementById('settingsBtn').addEventListener('click', () => {
       document.getElementById('shortBreakInput').value = state.settings.shortBreak;
@@ -727,10 +896,22 @@
       state.settings.cyclesBeforeLong = Math.max(2, Math.min(8, parseInt(document.getElementById('cyclesInput').value, 10) || 4));
       saveState();
       modal.classList.add('hidden');
-      if (!timer.running) setPhase(timer.phase);
+      if (!state.timerState.running) setPhase(state.timerState.phase);
       renderAll();
       showToast('Descansos actualizados.');
     });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) window.syncTimerFromClock();
+    });
+
+    // Resume timer if it was running before page/WebView reload
+    if (state.timerState.running && state.timerState.endTimeMs) {
+      window.syncTimerFromClock();
+      if (state.timerState.running && !window.AndroidBridge) {
+        startLocalInterval();
+      }
+    }
 
     renderAll();
   </script>
