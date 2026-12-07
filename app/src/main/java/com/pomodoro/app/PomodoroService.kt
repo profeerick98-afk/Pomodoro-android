@@ -10,7 +10,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.MediaPlayer
-import android.media.RingtoneManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -53,6 +52,7 @@ class PomodoroService : Service() {
     private var alarmMode: String = "short"
     private var isRunning = false
     private var isPaused = false
+    private var isAlarmPlaying = false
     private var wakeLock: PowerManager.WakeLock? = null
     private var mediaPlayer: MediaPlayer? = null
 
@@ -66,9 +66,10 @@ class PomodoroService : Service() {
             if (remainingSec <= 0) {
                 isRunning = false
                 isPaused = false
+                isAlarmPlaying = (alarmMode == "continuous")
                 sendCompletionAlert()
                 stopForegroundOnly()
-                if (alarmMode != "continuous") {
+                if (!isAlarmPlaying) {
                     stopSelf()
                 }
             } else {
@@ -85,6 +86,7 @@ class PomodoroService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
+                isAlarmPlaying = false
                 stopAlarmMedia()
                 val seconds = intent.getIntExtra(EXTRA_SECONDS, 1500)
                 currentLabel = intent.getStringExtra(EXTRA_LABEL) ?: "Enfoque"
@@ -120,14 +122,21 @@ class PomodoroService : Service() {
                 }
             }
             ACTION_SKIP -> {
+                isAlarmPlaying = false
                 stopAlarmMedia()
                 sendControlBroadcast("skip", 0)
                 stopSelfClean()
             }
             ACTION_STOP -> {
-                stopSelfClean()
+                isRunning = false
+                isPaused = false
+                stopForegroundOnly()
+                if (!isAlarmPlaying) {
+                    stopSelf()
+                }
             }
             ACTION_STOP_ALARM -> {
+                isAlarmPlaying = false
                 stopAlarmMedia()
                 sendControlBroadcast("stopAlarm", 0)
                 if (!isRunning) stopSelf()
@@ -282,6 +291,31 @@ class PomodoroService : Service() {
         } catch (_: Exception) {}
     }
 
+    private fun playBundledAlarm(loop: Boolean) {
+        try {
+            mediaPlayer = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                val afd = resources.openRawResourceFd(R.raw.alarm)
+                setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                afd.close()
+                isLooping = loop
+                setOnCompletionListener { mp ->
+                    if (!loop) {
+                        try { mp.release() } catch (_: Exception) {}
+                        if (mediaPlayer === mp) mediaPlayer = null
+                    }
+                }
+                prepare()
+                start()
+            }
+        } catch (_: Exception) {}
+    }
+
     private fun stopAlarmMedia() {
         try {
             mediaPlayer?.let {
@@ -321,33 +355,19 @@ class PomodoroService : Service() {
             }
             "continuous" -> {
                 builder.setOngoing(true)
+                    .setSilent(true)
                     .addAction(
                         android.R.drawable.ic_menu_close_clear_cancel,
                         "Detener alarma",
                         servicePendingIntent(ACTION_STOP_ALARM, 14)
                     )
                 triggerVibration(strong = true, repeat = true)
-                try {
-                    val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                    mediaPlayer = MediaPlayer().apply {
-                        setAudioAttributes(
-                            AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_ALARM)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                .build()
-                        )
-                        setDataSource(applicationContext, alarmUri)
-                        isLooping = true
-                        prepare()
-                        start()
-                    }
-                } catch (_: Exception) {}
+                playBundledAlarm(loop = true)
             }
             else -> {
-                val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                builder.setAutoCancel(true).setSound(soundUri)
+                builder.setAutoCancel(true).setSilent(true)
                 triggerVibration(strong = false, repeat = false)
+                playBundledAlarm(loop = false)
             }
         }
 
@@ -368,7 +388,9 @@ class PomodoroService : Service() {
                 CHANNEL_ALERT,
                 "Avisos de fin de Pomodoro",
                 NotificationManager.IMPORTANCE_HIGH
-            )
+            ).apply {
+                setSound(null, null)
+            }
             nm.createNotificationChannel(timerChannel)
             nm.createNotificationChannel(alertChannel)
         }
@@ -379,6 +401,7 @@ class PomodoroService : Service() {
     override fun onDestroy() {
         isRunning = false
         isPaused = false
+        isAlarmPlaying = false
         handler.removeCallbacks(tickRunnable)
         releaseWakeLock()
         stopAlarmMedia()
