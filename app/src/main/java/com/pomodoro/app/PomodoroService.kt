@@ -8,12 +8,17 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 
 class PomodoroService : Service() {
@@ -25,31 +30,47 @@ class PomodoroService : Service() {
         const val ALERT_NOTIF_ID = 102
 
         const val ACTION_START = "com.pomodoro.app.START"
+        const val ACTION_PAUSE = "com.pomodoro.app.PAUSE"
+        const val ACTION_RESUME = "com.pomodoro.app.RESUME"
+        const val ACTION_SKIP = "com.pomodoro.app.SKIP"
         const val ACTION_STOP = "com.pomodoro.app.STOP"
+        const val ACTION_STOP_ALARM = "com.pomodoro.app.STOP_ALARM"
+
         const val ACTION_TICK = "com.pomodoro.app.TICK"
+        const val ACTION_CONTROL = "com.pomodoro.app.CONTROL"
 
         const val EXTRA_SECONDS = "seconds"
         const val EXTRA_LABEL = "label"
+        const val EXTRA_ALARM_MODE = "alarmMode"
         const val EXTRA_FINISHED = "finished"
+        const val EXTRA_CONTROL = "control"
     }
 
     private val handler = Handler(Looper.getMainLooper())
     private var endTimeMs: Long = 0L
+    private var pausedSecondsLeft: Int = 0
     private var currentLabel: String = "Enfoque"
+    private var alarmMode: String = "short"
     private var isRunning = false
+    private var isPaused = false
     private var wakeLock: PowerManager.WakeLock? = null
+    private var mediaPlayer: MediaPlayer? = null
 
     private val tickRunnable = object : Runnable {
         override fun run() {
-            if (!isRunning) return
+            if (!isRunning || isPaused) return
             val remainingSec = ((endTimeMs - System.currentTimeMillis()) / 1000L).toInt().coerceAtLeast(0)
             updateNotification(remainingSec)
             sendTickBroadcast(remainingSec, remainingSec <= 0)
 
             if (remainingSec <= 0) {
                 isRunning = false
+                isPaused = false
                 sendCompletionAlert()
-                stopSelfClean()
+                stopForegroundOnly()
+                if (alarmMode != "continuous") {
+                    stopSelf()
+                }
             } else {
                 handler.postDelayed(this, 1000L)
             }
@@ -64,27 +85,63 @@ class PomodoroService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
+                stopAlarmMedia()
                 val seconds = intent.getIntExtra(EXTRA_SECONDS, 1500)
                 currentLabel = intent.getStringExtra(EXTRA_LABEL) ?: "Enfoque"
+                alarmMode = intent.getStringExtra(EXTRA_ALARM_MODE) ?: "short"
                 endTimeMs = System.currentTimeMillis() + seconds * 1000L
+                pausedSecondsLeft = seconds
                 isRunning = true
+                isPaused = false
 
                 acquireWakeLock(seconds)
-                val notif = buildTimerNotification(seconds)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-                } else {
-                    startForeground(NOTIF_ID, notif)
-                }
-
+                startForegroundCompat(buildTimerNotification(seconds, false))
                 handler.removeCallbacks(tickRunnable)
                 handler.post(tickRunnable)
+            }
+            ACTION_PAUSE -> {
+                if (isRunning && !isPaused) {
+                    pausedSecondsLeft = ((endTimeMs - System.currentTimeMillis()) / 1000L).toInt().coerceAtLeast(0)
+                    isPaused = true
+                    handler.removeCallbacks(tickRunnable)
+                    releaseWakeLock()
+                    updateNotification(pausedSecondsLeft)
+                    sendControlBroadcast("pause", pausedSecondsLeft)
+                }
+            }
+            ACTION_RESUME -> {
+                if (isRunning && isPaused) {
+                    endTimeMs = System.currentTimeMillis() + pausedSecondsLeft * 1000L
+                    isPaused = false
+                    acquireWakeLock(pausedSecondsLeft)
+                    sendControlBroadcast("resume", pausedSecondsLeft)
+                    handler.removeCallbacks(tickRunnable)
+                    handler.post(tickRunnable)
+                }
+            }
+            ACTION_SKIP -> {
+                stopAlarmMedia()
+                sendControlBroadcast("skip", 0)
+                stopSelfClean()
             }
             ACTION_STOP -> {
                 stopSelfClean()
             }
+            ACTION_STOP_ALARM -> {
+                stopAlarmMedia()
+                sendControlBroadcast("stopAlarm", 0)
+                if (!isRunning) stopSelf()
+            }
         }
         return START_NOT_STICKY
+    }
+
+    private fun startForegroundCompat(notif: Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIF_ID, notif)
+        }
     }
 
     private fun acquireWakeLock(seconds: Int) {
@@ -96,18 +153,27 @@ class PomodoroService : Service() {
         } catch (_: Exception) {}
     }
 
-    private fun stopSelfClean() {
-        isRunning = false
-        handler.removeCallbacks(tickRunnable)
+    private fun releaseWakeLock() {
         try {
             wakeLock?.let { if (it.isHeld) it.release() }
         } catch (_: Exception) {}
+    }
+
+    private fun stopForegroundOnly() {
+        handler.removeCallbacks(tickRunnable)
+        releaseWakeLock()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } else {
             @Suppress("DEPRECATION")
             stopForeground(true)
         }
+    }
+
+    private fun stopSelfClean() {
+        isRunning = false
+        isPaused = false
+        stopForegroundOnly()
         stopSelf()
     }
 
@@ -120,12 +186,29 @@ class PomodoroService : Service() {
         sendBroadcast(intent)
     }
 
-    private fun updateNotification(secondsLeft: Int) {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIF_ID, buildTimerNotification(secondsLeft))
+    private fun sendControlBroadcast(control: String, secondsLeft: Int) {
+        val intent = Intent(ACTION_CONTROL).apply {
+            setPackage(packageName)
+            putExtra(EXTRA_CONTROL, control)
+            putExtra(EXTRA_SECONDS, secondsLeft)
+        }
+        sendBroadcast(intent)
     }
 
-    private fun buildTimerNotification(secondsLeft: Int): Notification {
+    private fun updateNotification(secondsLeft: Int) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(NOTIF_ID, buildTimerNotification(secondsLeft, isPaused))
+    }
+
+    private fun servicePendingIntent(action: String, reqCode: Int): PendingIntent {
+        val intent = Intent(this, PomodoroService::class.java).apply { this.action = action }
+        return PendingIntent.getService(
+            this, reqCode, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun buildTimerNotification(secondsLeft: Int, paused: Boolean): Notification {
         val min = secondsLeft / 60
         val sec = secondsLeft % 60
         val formatted = String.format("%02d:%02d", min, sec)
@@ -138,15 +221,80 @@ class PomodoroService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        return NotificationCompat.Builder(this, CHANNEL_TIMER)
+        val title = if (paused) "En pausa ($formatted) — Pomodoro Focus" else "$formatted — Pomodoro Focus"
+        val builder = NotificationCompat.Builder(this, CHANNEL_TIMER)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("$formatted — Pomodoro Focus")
+            .setContentTitle(title)
             .setContentText(currentLabel)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(pendingOpen)
             .setSilent(true)
-            .build()
+
+        if (paused) {
+            builder.addAction(
+                android.R.drawable.ic_media_play,
+                "Reanudar",
+                servicePendingIntent(ACTION_RESUME, 11)
+            )
+        } else {
+            builder.addAction(
+                android.R.drawable.ic_media_pause,
+                "Pausar",
+                servicePendingIntent(ACTION_PAUSE, 12)
+            )
+        }
+
+        builder.addAction(
+            android.R.drawable.ic_media_next,
+            "Saltar",
+            servicePendingIntent(ACTION_SKIP, 13)
+        )
+
+        return builder.build()
+    }
+
+    private fun getVibrator(): Vibrator {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+            vm.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+    }
+
+    private fun triggerVibration(strong: Boolean, repeat: Boolean) {
+        try {
+            val v = getVibrator()
+            val pattern = if (strong) {
+                longArrayOf(0, 600, 250, 600, 250, 600)
+            } else {
+                longArrayOf(0, 300, 150, 300)
+            }
+            val repeatIdx = if (repeat) 0 else -1
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                v.vibrate(VibrationEffect.createWaveform(pattern, repeatIdx))
+            } else {
+                @Suppress("DEPRECATION")
+                v.vibrate(pattern, repeatIdx)
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun stopAlarmMedia() {
+        try {
+            mediaPlayer?.let {
+                if (it.isPlaying) it.stop()
+                it.release()
+            }
+        } catch (_: Exception) {}
+        mediaPlayer = null
+        try {
+            getVibrator().cancel()
+        } catch (_: Exception) {}
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancel(ALERT_NOTIF_ID)
     }
 
     private fun sendCompletionAlert() {
@@ -158,18 +306,52 @@ class PomodoroService : Service() {
             this, 1, openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        val alert = NotificationCompat.Builder(this, CHANNEL_ALERT)
+
+        val builder = NotificationCompat.Builder(this, CHANNEL_ALERT)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("¡Tiempo completado!")
             .setContentText("Finalizó: $currentLabel")
-            .setAutoCancel(true)
-            .setSound(soundUri)
-            .setVibrate(longArrayOf(0, 300, 150, 300))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pendingOpen)
-            .build()
-        nm.notify(ALERT_NOTIF_ID, alert)
+
+        when (alarmMode) {
+            "vibrate" -> {
+                builder.setAutoCancel(true).setSilent(true)
+                triggerVibration(strong = true, repeat = false)
+            }
+            "continuous" -> {
+                builder.setOngoing(true)
+                    .addAction(
+                        android.R.drawable.ic_menu_close_clear_cancel,
+                        "Detener alarma",
+                        servicePendingIntent(ACTION_STOP_ALARM, 14)
+                    )
+                triggerVibration(strong = true, repeat = true)
+                try {
+                    val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                    mediaPlayer = MediaPlayer().apply {
+                        setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ALARM)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build()
+                        )
+                        setDataSource(applicationContext, alarmUri)
+                        isLooping = true
+                        prepare()
+                        start()
+                    }
+                } catch (_: Exception) {}
+            }
+            else -> {
+                val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                builder.setAutoCancel(true).setSound(soundUri)
+                triggerVibration(strong = false, repeat = false)
+            }
+        }
+
+        nm.notify(ALERT_NOTIF_ID, builder.build())
     }
 
     private fun createChannels() {
@@ -196,10 +378,10 @@ class PomodoroService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        isPaused = false
         handler.removeCallbacks(tickRunnable)
-        try {
-            wakeLock?.let { if (it.isHeld) it.release() }
-        } catch (_: Exception) {}
+        releaseWakeLock()
+        stopAlarmMedia()
         super.onDestroy()
     }
 }

@@ -24,14 +24,26 @@ class MainActivity : AppCompatActivity() {
 
     private val tickReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == PomodoroService.ACTION_TICK) {
-                val secondsLeft = intent.getIntExtra(PomodoroService.EXTRA_SECONDS, 0)
-                val finished = intent.getBooleanExtra(PomodoroService.EXTRA_FINISHED, false)
-                runOnUiThread {
-                    webView.evaluateJavascript(
-                        "if (window.onAndroidTick) window.onAndroidTick($secondsLeft, $finished);",
-                        null
-                    )
+            when (intent?.action) {
+                PomodoroService.ACTION_TICK -> {
+                    val secondsLeft = intent.getIntExtra(PomodoroService.EXTRA_SECONDS, 0)
+                    val finished = intent.getBooleanExtra(PomodoroService.EXTRA_FINISHED, false)
+                    runOnUiThread {
+                        webView.evaluateJavascript(
+                            "if (window.onAndroidTick) window.onAndroidTick($secondsLeft, $finished);",
+                            null
+                        )
+                    }
+                }
+                PomodoroService.ACTION_CONTROL -> {
+                    val control = intent.getStringExtra(PomodoroService.EXTRA_CONTROL) ?: ""
+                    val secondsLeft = intent.getIntExtra(PomodoroService.EXTRA_SECONDS, 0)
+                    runOnUiThread {
+                        webView.evaluateJavascript(
+                            "if (window.onAndroidControl) window.onAndroidControl('$control', $secondsLeft);",
+                            null
+                        )
+                    }
                 }
             }
         }
@@ -55,28 +67,32 @@ class MainActivity : AppCompatActivity() {
         webView.webChromeClient = WebChromeClient()
         webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
         webView.loadUrl("file:///android_asset/index.html")
-    }
 
-    override fun onResume() {
-        super.onResume()
-        val filter = IntentFilter(PomodoroService.ACTION_TICK)
+        val filter = IntentFilter().apply {
+            addAction(PomodoroService.ACTION_TICK)
+            addAction(PomodoroService.ACTION_CONTROL)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(tickReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
             @Suppress("UnspecifiedRegisterReceiverFlag")
             registerReceiver(tickReceiver, filter)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
         webView.evaluateJavascript(
             "if (window.syncTimerFromClock) window.syncTimerFromClock();",
             null
         )
     }
 
-    override fun onPause() {
-        super.onPause()
+    override fun onDestroy() {
         try {
             unregisterReceiver(tickReceiver)
         } catch (_: Exception) {}
+        super.onDestroy()
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -95,11 +111,12 @@ class MainActivity : AppCompatActivity() {
 
     inner class AndroidBridge {
         @JavascriptInterface
-        fun startService(seconds: Int, label: String) {
+        fun startService(seconds: Int, label: String, alarmMode: String) {
             val intent = Intent(this@MainActivity, PomodoroService::class.java).apply {
                 action = PomodoroService.ACTION_START
                 putExtra(PomodoroService.EXTRA_SECONDS, seconds)
                 putExtra(PomodoroService.EXTRA_LABEL, label)
+                putExtra(PomodoroService.EXTRA_ALARM_MODE, alarmMode)
             }
             ContextCompat.startForegroundService(this@MainActivity, intent)
         }
@@ -108,6 +125,14 @@ class MainActivity : AppCompatActivity() {
         fun stopService() {
             val intent = Intent(this@MainActivity, PomodoroService::class.java).apply {
                 action = PomodoroService.ACTION_STOP
+            }
+            startService(intent)
+        }
+
+        @JavascriptInterface
+        fun stopAlarm() {
+            val intent = Intent(this@MainActivity, PomodoroService::class.java).apply {
+                action = PomodoroService.ACTION_STOP_ALARM
             }
             startService(intent)
         }
